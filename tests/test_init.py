@@ -1,5 +1,11 @@
 """Verify runtime setup, reload behavior, and preservation of legacy configuration."""
 
+import asyncio
+from pathlib import Path
+import subprocess
+import sys
+
+import openai
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 from respx import MockRouter
@@ -64,6 +70,54 @@ async def test_deployment_client_targets_deployment_route(
     assert request.headers["Authorization"] == "Bearer api-key"
     assert str(client.base_url) == f"{ENDPOINT}openai/v1/"
     assert client.default_query == {"api-version": "preview"}
+
+
+def _key_share_groups(hello: bytes) -> list[int]:
+    """Return the groups of the key shares in a TLS ClientHello record."""
+    # Skip the record and handshake headers, the version and the random, then
+    # the session ID, cipher suites and compression methods.
+    pos = 43
+    pos += 1 + hello[pos]
+    pos += 2 + int.from_bytes(hello[pos : pos + 2])
+    pos += 1 + hello[pos]
+    end = pos + 2 + int.from_bytes(hello[pos : pos + 2])
+    pos += 2
+    while pos < end:
+        extension = int.from_bytes(hello[pos : pos + 2])
+        length = int.from_bytes(hello[pos + 2 : pos + 4])
+        if extension == 51:  # key_share
+            groups, share = [], pos + 6
+            while share < pos + 4 + length:
+                groups.append(int.from_bytes(hello[share : share + 2]))
+                share += 4 + int.from_bytes(hello[share + 2 : share + 4])
+            return groups
+        pos += 4 + length
+    return []
+
+
+@pytest.mark.usefixtures("socket_enabled")
+async def test_client_offers_only_a_p256_key_share(hass: HomeAssistant) -> None:
+    """Some Azure front ends reject OpenSSL's default post-quantum ClientHello."""
+    hello: asyncio.Future[bytes] = hass.loop.create_future()
+
+    async def capture_hello(
+        reader: asyncio.StreamReader, writer: asyncio.StreamWriter
+    ) -> None:
+        hello.set_result(await reader.read(4096))
+        writer.close()
+        await writer.wait_closed()
+
+    server = await asyncio.start_server(capture_hello, "127.0.0.1", 0)
+    port = server.sockets[0].getsockname()[1]
+    client = create_client(hass, f"https://127.0.0.1:{port}/", "api-key")
+    await hass.async_add_executor_job(client.platform_headers)
+    with pytest.raises(openai.APIConnectionError):
+        await client.with_options(max_retries=0).models.list()
+    server.close()
+    await server.wait_closed()
+
+    # 0x0017 is secp256r1 (P-256)
+    assert _key_share_groups(await hello) == [0x0017]
 
 
 async def test_unknown_authentication_is_not_an_api_key_fallback(
@@ -165,3 +219,51 @@ async def test_discovered_decision_models_offer_evaluations_without_adding_them(
     assert services["failed-luna"] == []
     assert services["ha-chat"] == ["conversation", "ai_task_data"]
     assert not entry.subentries
+
+
+CHECK_CLIENT_RESOURCE_IMPORTS = """
+import importlib
+
+import homeassistant
+from custom_components.azure_openai_conversation import create_deployment_client
+import openai
+
+imports = []
+import_module = importlib.import_module
+
+
+def record_import(name, package=None):
+    imports.append(name)
+    return import_module(name, package)
+
+
+importlib.import_module = record_import
+client = openai.AsyncOpenAI(api_key="test", base_url="https://test.openai.azure.com/")
+client.models
+client.responses
+client.images
+client.decisions
+client.audio.speech
+create_deployment_client(client, "stt").audio.transcriptions
+print(imports)
+"""
+
+
+def test_client_resources_are_imported_with_the_integration() -> None:
+    """Accessing the client's resources must not import anything in the event loop.
+
+    The client imports some resources on first use through
+    importlib.import_module, which Home Assistant reports as a blocking call in
+    the event loop. Only a clean interpreter shows this: anything the test
+    suite imported first would hide it.
+    """
+    result = subprocess.run(
+        [sys.executable, "-c", CHECK_CLIENT_RESOURCE_IMPORTS],
+        capture_output=True,
+        check=True,
+        cwd=Path(__file__).parents[1],
+        text=True,
+        timeout=60,
+    )
+
+    assert result.stdout.strip() == "[]"
