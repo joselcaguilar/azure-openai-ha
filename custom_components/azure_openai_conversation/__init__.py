@@ -8,6 +8,7 @@ from types import MappingProxyType
 from typing import Any
 from urllib.parse import quote
 
+import httpx
 import openai
 
 # The client imports its responses and audio resources lazily on first use,
@@ -16,8 +17,8 @@ from openai.resources.audio import AsyncAudio  # noqa: F401
 from openai.resources.responses import AsyncResponses  # noqa: F401
 
 from homeassistant.config_entries import ConfigEntry, ConfigSubentry
-from homeassistant.const import CONF_API_KEY, Platform
-from homeassistant.core import HomeAssistant
+from homeassistant.const import CONF_API_KEY, EVENT_HOMEASSISTANT_CLOSE, Platform
+from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import (
     ConfigEntryAuthFailed,
     ConfigEntryError,
@@ -29,7 +30,13 @@ from homeassistant.helpers import (
     device_registry as dr,
     entity_registry as er,
 )
-from homeassistant.helpers.httpx_client import get_async_client
+from homeassistant.helpers.httpx_client import (
+    DEFAULT_LIMITS,
+    SERVER_SOFTWARE,
+    USER_AGENT,
+)
+from homeassistant.util.hass_dict import HassKey
+from homeassistant.util.ssl import SSL_ALPN_HTTP11, create_client_context
 
 from .auth import async_get_oauth_implementation
 from .const import (
@@ -67,6 +74,34 @@ _LEGACY_REASONING_EFFORT_DISABLED = "disabled"
 # Latest dated API version; its reference lists every gpt-4o transcription model.
 _DEPLOYMENT_API_VERSION = "2025-04-01-preview"
 
+# OpenSSL 3.5+ adds a post-quantum key share by default, which makes the
+# ClientHello span two TCP segments. Azure front ends have rejected it with a
+# decode_error alert (#200), and when they accept it they still negotiate a
+# NIST curve, after a HelloRetryRequest. Offering only P-256, which every
+# TLS 1.3 server must support, avoids both; Azure's regional front ends reject
+# X25519. Home Assistant imports the integration in the executor, so loading
+# the CA certificates here doesn't block the event loop.
+_SSL_CONTEXT = create_client_context(alpn_protocols=SSL_ALPN_HTTP11)
+_SSL_CONTEXT.set_ecdh_curve("prime256v1")
+_DATA_HTTP_CLIENT: HassKey[httpx.AsyncClient] = HassKey(f"{DOMAIN}_http_client")
+
+
+@callback
+def _async_get_http_client(hass: HomeAssistant) -> httpx.AsyncClient:
+    """Return the HTTP client shared by the integration's Azure OpenAI clients."""
+    if (client := hass.data.get(_DATA_HTTP_CLIENT)) is None:
+        client = hass.data[_DATA_HTTP_CLIENT] = httpx.AsyncClient(
+            verify=_SSL_CONTEXT,
+            headers={USER_AGENT: SERVER_SOFTWARE},
+            limits=DEFAULT_LIMITS,
+        )
+
+        async def _async_close_client(event: Event) -> None:
+            await client.aclose()
+
+        hass.bus.async_listen_once(EVENT_HOMEASSISTANT_CLOSE, _async_close_client)
+    return client
+
 
 def normalize_azure_endpoint(uri: str) -> str:
     """Normalize Azure OpenAI endpoint URI by ensuring it ends with /openai/v1/."""
@@ -89,7 +124,7 @@ def create_client(
         base_url=normalize_azure_endpoint(api_base),
         default_query={"api-version": "preview"},
         api_key=api_key,
-        http_client=get_async_client(hass),
+        http_client=_async_get_http_client(hass),
     )
 
 

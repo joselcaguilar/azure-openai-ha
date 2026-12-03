@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - After every restart, Home Assistant logged blocking calls in the event loop on the first conversation, AI task, speech-to-text or text-to-speech request. The `openai` library imports its Responses and audio modules on first use, so the integration now imports them when it loads. ([#197])
+- Some Azure endpoints, such as `*.services.ai.azure.com` in Sweden Central, rejected the TLS handshake of Home Assistant installations with OpenSSL 3.5 or later, so requests failed with `Connection error.` and setup didn't complete. OpenSSL 3.5 adds a large post-quantum key share to the handshake by default, which those endpoints couldn't handle. The integration now offers only a P-256 key share, which every TLS 1.3 server must support, so it keeps TLS 1.3, and new connections to Azure no longer need an extra handshake round trip. ([#197], fixes [#200])
 
 ### Development
 
@@ -145,3 +146,4 @@ Thanks to [@rac146](https://github.com/rac146) and [@SchmidSP](https://github.co
 [#192]: https://github.com/joselcaguilar/azure-openai-ha/pull/192
 [#193]: https://github.com/joselcaguilar/azure-openai-ha/pull/193
 [#197]: https://github.com/joselcaguilar/azure-openai-ha/pull/197
+[#200]: https://github.com/joselcaguilar/azure-openai-ha/issues/200
