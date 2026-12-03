@@ -54,8 +54,10 @@ This is equivalent to the built-in [OpenAI Conversation integration](https://www
 3. Optionally deploy more models:
    - An image model such as `gpt-image-2.5-flare`, `gpt-image-2.5-sunburst` or `gpt-image-2` to generate images with AI tasks.
    - `gpt-6-luna` for [AI task evaluations](#ai-task-evaluations), in a region that offers the [Decisions API](https://learn.microsoft.com/azure/foundry/openai/how-to/decisions).
-   - `gpt-transcribe`, `gpt-4o-mini-transcribe`, `gpt-4o-transcribe` or `whisper` for speech-to-text.
-   - `gpt-4o-mini-tts`, `tts` or `tts-hd` for text-to-speech. Legacy `tts-1` and `tts-1-hd` model names remain supported.
+   - `gpt-transcribe`, `gpt-4o-mini-transcribe` or `gpt-4o-transcribe` for speech-to-text.
+   - `gpt-4o-mini-tts` for text-to-speech.
+
+   Azure retires `whisper`, `tts` and `tts-hd` on December 15, 2026, so the integration no longer suggests them. Services that use them keep working until then, and afterwards Home Assistant shows a [repair](#repairs).
 
 ## Setting Up the Integration
 
@@ -178,9 +180,20 @@ Evaluations aren't added automatically. Use **Add AI task evaluation** on the in
 
 To report a problem, download diagnostics from the integration entry's menu. They include the `openai` library version, the configuration version and state, the authentication method, discovered deployments with their models and services, and each service's settings. API keys, tokens, the endpoint, Azure resource and tenant IDs, instructions and your home location are left out.
 
+## Repairs
+
+When Azure no longer serves a service's deployment, Home Assistant shows a repair under **Settings** > **System** > **Repairs** after the service's next request:
+
+- **Deployment not found**: the deployment doesn't exist on the resource, for example because it was deleted or renamed.
+- **Model retired**: Azure retired the deployment's model. See Azure's [model retirement schedule](https://learn.microsoft.com/azure/foundry/openai/concepts/model-retirement-schedule).
+
+Deploy a current model, then select its deployment with **Reconfigure** on the service, or delete the service. The repair disappears once the service works again, or when you delete the service.
+
 ## Authentication, endpoint, and model inventory
 
 To change authentication or the API-key endpoint, or refresh Microsoft sign-in deployment discovery, click the integration entry's menu and select **Reconfigure**. Changing a service's own options does not rediscover the resource.
+
+If Azure rejects the API key or Microsoft sign-in while Home Assistant is running, for example after you regenerate the key, Home Assistant asks you to reauthenticate.
 
 # Changelog
 

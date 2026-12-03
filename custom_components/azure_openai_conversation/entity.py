@@ -61,9 +61,9 @@ from probatio import to_openapi
 
 from homeassistant.components import conversation
 from homeassistant.config_entries import ConfigSubentry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import device_registry as dr, llm
+from homeassistant.helpers import device_registry as dr, issue_registry as ir, llm
 from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.json import json_dumps
 from homeassistant.util import slugify
@@ -130,6 +130,10 @@ OPTIONAL_REQUEST_PARAMS = (
     "prompt_cache_key",
 )
 _UNSUPPORTED_PARAM_PATTERN = re.compile(r"parameter:? '([^']+)'", re.IGNORECASE)
+_RETIREMENT_SCHEDULE_URL = (
+    "https://learn.microsoft.com/azure/foundry/openai/concepts/"
+    "model-retirement-schedule"
+)
 
 
 def _unsupported_request_param(err: openai.BadRequestError) -> str | None:
@@ -601,6 +605,49 @@ class AzureOpenAIBaseLLMEntity(Entity):
         )
         self._unsupported_params: set[str] = set()
 
+    def _deployment_issue_id(self, model_key: str) -> str:
+        """Return the repair issue ID of one of the service's deployments."""
+        return f"deployment_unavailable_{self.subentry.subentry_id}_{model_key}"
+
+    @callback
+    def _async_handle_request_error(
+        self, err: openai.OpenAIError, model_key: str, deployment: str
+    ) -> None:
+        """Start reauth or raise a repair issue when the user can fix the error."""
+        if isinstance(err, openai.AuthenticationError):
+            # The key was rotated or the sign-in revoked since setup
+            self.entry.async_start_reauth(self.hass)
+            return
+        if isinstance(err, openai.APIStatusError) and err.status_code == 410:
+            # Azure answers 410 Gone once the deployment's model is retired
+            translation_key = "deployment_retired"
+        elif isinstance(err, openai.NotFoundError) and err.code == "DeploymentNotFound":
+            translation_key = "deployment_not_found"
+        else:
+            return
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            self._deployment_issue_id(model_key),
+            config_entry_id=self.entry.entry_id,
+            config_subentry_id=self.subentry.subentry_id,
+            is_fixable=False,
+            learn_more_url=_RETIREMENT_SCHEDULE_URL
+            if translation_key == "deployment_retired"
+            else None,
+            severity=ir.IssueSeverity.ERROR,
+            translation_key=translation_key,
+            translation_placeholders={
+                "service": self.subentry.title,
+                "deployment": deployment,
+            },
+        )
+
+    @callback
+    def _async_request_succeeded(self, model_key: str) -> None:
+        """Remove the repair issue of a deployment that works again."""
+        ir.async_delete_issue(self.hass, DOMAIN, self._deployment_issue_id(model_key))
+
     async def _async_create_response(
         self, model_args: ResponseCreateParamsStreaming
     ) -> AsyncStream[ResponseStreamEvent]:
@@ -611,7 +658,7 @@ class AzureOpenAIBaseLLMEntity(Entity):
 
         while True:
             try:
-                return await self.entry.runtime_data.responses.create(**model_args)
+                stream = await self.entry.runtime_data.responses.create(**model_args)
             except openai.BadRequestError as err:
                 param = _unsupported_request_param(err)
                 if param is None or not _remove_request_param(args, param):
@@ -622,6 +669,14 @@ class AzureOpenAIBaseLLMEntity(Entity):
                     param,
                 )
                 self._unsupported_params.add(param)
+            except openai.OpenAIError as err:
+                self._async_handle_request_error(
+                    err, CONF_CHAT_MODEL, model_args["model"]
+                )
+                raise
+            else:
+                self._async_request_succeeded(CONF_CHAT_MODEL)
+                return stream
 
     async def _async_handle_chat_log(  # noqa: C901
         self,

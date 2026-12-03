@@ -341,6 +341,16 @@
       }
     }
   },
+  "issues": {
+    "deployment_not_found": {
+      "description": "Služba **{service}** používa nasadenie `{deployment}`, ktoré vo vašom prostriedku Azure neexistuje. Nasaďte model v Microsoft Foundry a vyberte jeho nasadenie pomocou možnosti **Rekonfigurácia** služby, alebo službu odstráňte.",
+      "title": "Nasadenie Azure OpenAI sa nenašlo"
+    },
+    "deployment_retired": {
+      "description": "Azure vyradil model nasadenia `{deployment}`, ktoré používa služba **{service}**. Nasaďte aktuálny model v Microsoft Foundry a vyberte jeho nasadenie pomocou možnosti **Rekonfigurácia** služby, alebo službu odstráňte.",
+      "title": "Model Azure OpenAI bol vyradený"
+    }
+  },
   "selector": {
     "image_quality": {
       "options": {

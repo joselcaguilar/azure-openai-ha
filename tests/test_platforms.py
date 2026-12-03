@@ -7,6 +7,7 @@ from pathlib import Path
 from types import MappingProxyType
 from unittest.mock import MagicMock, patch
 
+import httpx
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 from respx import MockRouter
@@ -15,7 +16,7 @@ from homeassistant.components import ai_task, conversation, stt, tts
 from homeassistant.config_entries import ConfigSubentry
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import entity_registry as er, intent, issue_registry as ir
 from homeassistant.helpers.chat_session import async_get_chat_session
 
 from custom_components.azure_openai_conversation.ai_task import (
@@ -237,6 +238,98 @@ async def test_conversation_alias_and_model_specific_parameters(
         assert body["reasoning"]["effort"] == RECOMMENDED_REASONING_EFFORT
         assert "verbosity" in body["text"]
         assert body["include"] == ["reasoning.encrypted_content"]
+
+
+async def _converse(
+    hass: HomeAssistant, entry: MockConfigEntry
+) -> conversation.ConversationResult:
+    """Talk to the agent of the ha-chat deployment."""
+    return await conversation.async_converse(
+        hass,
+        text="Hello",
+        conversation_id=None,
+        context=Context(),
+        language="en",
+        agent_id=_entity_id(hass, entry, "conversation", "ha-chat"),
+    )
+
+
+@pytest.mark.parametrize(
+    ("status", "code", "translation_key"),
+    [
+        (404, "DeploymentNotFound", "deployment_not_found"),
+        (410, "ModelRetired", "deployment_retired"),
+        # A gateway's 404 for an unknown route says nothing about the deployment
+        (404, "404", None),
+    ],
+)
+async def test_unavailable_deployment_raises_a_repair_until_it_works(
+    hass: HomeAssistant,
+    loaded_oauth_entry: MockConfigEntry,
+    respx_mock: MockRouter,
+    status: int,
+    code: str,
+    translation_key: str | None,
+) -> None:
+    """A deleted deployment or retired model needs the user, until requests work."""
+    subentry = next(
+        item
+        for item in loaded_oauth_entry.subentries.values()
+        if item.subentry_type == "conversation"
+        and item.data[CONF_CHAT_MODEL] == "ha-chat"
+    )
+    issue_id = f"deployment_unavailable_{subentry.subentry_id}_{CONF_CHAT_MODEL}"
+    respx_mock.post(f"{ENDPOINT}openai/v1/responses").mock(
+        side_effect=[
+            httpx.Response(
+                status, json={"error": {"code": code, "message": "Unavailable"}}
+            ),
+            httpx.Response(
+                200,
+                text=_text_stream("Hello again"),
+                headers={"Content-Type": "text/event-stream"},
+            ),
+        ]
+    )
+
+    result = await _converse(hass, loaded_oauth_entry)
+
+    assert result.response.response_type is intent.IntentResponseType.ERROR
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, issue_id)
+    if translation_key is None:
+        assert issue is None
+        return
+    assert issue is not None
+    assert issue.translation_key == translation_key
+    assert issue.translation_placeholders == {
+        "service": subentry.title,
+        "deployment": "ha-chat",
+    }
+    assert issue.config_entry_id == loaded_oauth_entry.entry_id
+    assert issue.config_subentry_id == subentry.subentry_id
+
+    result = await _converse(hass, loaded_oauth_entry)
+
+    assert result.response.speech["plain"]["speech"] == "Hello again"
+    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None
+
+
+async def test_rejected_credentials_start_reauth(
+    hass: HomeAssistant,
+    loaded_oauth_entry: MockConfigEntry,
+    respx_mock: MockRouter,
+) -> None:
+    """A key or sign-in rejected after setup asks to reauthenticate, not to restart."""
+    respx_mock.post(f"{ENDPOINT}openai/v1/responses").respond(
+        401, json={"error": {"code": "401", "message": "Access denied"}}
+    )
+
+    result = await _converse(hass, loaded_oauth_entry)
+    await hass.async_block_till_done()
+
+    assert result.response.response_type is intent.IntentResponseType.ERROR
+    flows = hass.config_entries.flow.async_progress_by_handler(DOMAIN)
+    assert [flow["context"]["source"] for flow in flows] == ["reauth"]
 
 
 @pytest.mark.parametrize(

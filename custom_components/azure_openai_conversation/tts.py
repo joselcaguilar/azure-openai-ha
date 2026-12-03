@@ -211,6 +211,8 @@ class AzureOpenAITTSEntity(TextToSpeechEntity, AzureOpenAIBaseLLMEntity):
                 async for chunk in response.iter_bytes():
                     response_data.extend(chunk)
         except OpenAIError as exc:
+            self._async_handle_request_error(exc, CONF_CHAT_MODEL, model)
             raise HomeAssistantError(exc) from exc
 
+        self._async_request_succeeded(CONF_CHAT_MODEL)
         return response_format, bytes(response_data)

@@ -341,6 +341,16 @@
       }
     }
   },
+  "issues": {
+    "deployment_not_found": {
+      "description": "The **{service}** service uses the `{deployment}` deployment, which doesn't exist on your Azure resource. Deploy a model in Microsoft Foundry and select its deployment with **Reconfigure** on the service, or delete the service.",
+      "title": "Azure OpenAI deployment not found"
+    },
+    "deployment_retired": {
+      "description": "Azure retired the model of the `{deployment}` deployment, which the **{service}** service uses. Deploy a current model in Microsoft Foundry and select its deployment with **Reconfigure** on the service, or delete the service.",
+      "title": "Azure OpenAI model retired"
+    }
+  },
   "selector": {
     "image_quality": {
       "options": {

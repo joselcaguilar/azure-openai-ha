@@ -341,6 +341,16 @@
       }
     }
   },
+  "issues": {
+    "deployment_not_found": {
+      "description": "**{service}** 服務使用的 `{deployment}` 部署不存在於您的 Azure 資源中。請在 Microsoft Foundry 部署模型，並透過服務的「重新設定」選取該部署，或刪除此服務。",
+      "title": "找不到 Azure OpenAI 部署"
+    },
+    "deployment_retired": {
+      "description": "Azure 已淘汰 **{service}** 服務所使用的 `{deployment}` 部署的模型。請在 Microsoft Foundry 部署目前的模型，並透過服務的「重新設定」選取該部署，或刪除此服務。",
+      "title": "Azure OpenAI 模型已淘汰"
+    }
+  },
   "selector": {
     "image_quality": {
       "options": {
