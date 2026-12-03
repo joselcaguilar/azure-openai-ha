@@ -21,8 +21,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Development
 
+- Updated the `pytest-homeassistant` requirement to `2026.11.2` (was `2026.11.1`).
 - Updated the GitHub release workflow to use `softprops/action-gh-release` v3.0.4 (was v3.0.3).
-- Updated the Ruff development requirement to `ruff>=0.17.4`.
+- Updated the Ruff development requirement to `ruff>=0.17.6`.
 
 ## [5.1.0] — 2026-11-06
 
