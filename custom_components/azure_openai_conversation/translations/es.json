@@ -341,6 +341,16 @@
       }
     }
   },
+  "issues": {
+    "deployment_not_found": {
+      "description": "El servicio **{service}** usa la implementación `{deployment}`, que no existe en tu recurso de Azure. Implementa un modelo en Microsoft Foundry y selecciona su implementación con **Reconfigurar** en el servicio, o elimina el servicio.",
+      "title": "Implementación de Azure OpenAI no encontrada"
+    },
+    "deployment_retired": {
+      "description": "Azure retiró el modelo de la implementación `{deployment}`, que usa el servicio **{service}**. Implementa un modelo actual en Microsoft Foundry y selecciona su implementación con **Reconfigurar** en el servicio, o elimina el servicio.",
+      "title": "Modelo de Azure OpenAI retirado"
+    }
+  },
   "selector": {
     "image_quality": {
       "options": {

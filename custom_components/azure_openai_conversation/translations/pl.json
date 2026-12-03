@@ -341,6 +341,16 @@
       }
     }
   },
+  "issues": {
+    "deployment_not_found": {
+      "description": "Usługa **{service}** używa wdrożenia `{deployment}`, które nie istnieje w Twoim zasobie Azure. Wdróż model w Microsoft Foundry i wybierz jego wdrożenie za pomocą opcji **Rekonfiguracja** usługi albo usuń usługę.",
+      "title": "Nie znaleziono wdrożenia Azure OpenAI"
+    },
+    "deployment_retired": {
+      "description": "Azure wycofał model wdrożenia `{deployment}`, którego używa usługa **{service}**. Wdróż aktualny model w Microsoft Foundry i wybierz jego wdrożenie za pomocą opcji **Rekonfiguracja** usługi albo usuń usługę.",
+      "title": "Model Azure OpenAI został wycofany"
+    }
+  },
   "selector": {
     "image_quality": {
       "options": {

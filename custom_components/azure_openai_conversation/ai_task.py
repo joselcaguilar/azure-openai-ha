@@ -196,10 +196,12 @@ class AzureOpenAITaskEntity(
                     model=model, prompt=task.instructions, **extra_args
                 )
         except openai.OpenAIError as err:
+            self._async_handle_request_error(err, CONF_IMAGE_MODEL, model)
             _LOGGER.error("Error generating image with Azure OpenAI: %s", err)
             raise HomeAssistantError(
                 "Error generating image with Azure OpenAI"
             ) from err
+        self._async_request_succeeded(CONF_IMAGE_MODEL)
 
         if not response.data or not response.data[0].b64_json:
             raise HomeAssistantError("No image returned")
@@ -313,17 +315,19 @@ class AzureOpenAIEvaluationEntity(ai_task.AITaskEntity, AzureOpenAIBaseLLMEntity
                 input=decision_input,
                 questions=questions,
             )
-        except openai.NotFoundError as err:
-            # Azure answers 404 for a missing deployment or an unsupported region
-            raise HomeAssistantError(
-                f"Azure OpenAI decisions are not available for deployment `{model}`. "
-                "They need a gpt-6-luna deployment in a region that supports the "
-                f"Decisions API: {err}"
-            ) from err
         except openai.OpenAIError as err:
+            self._async_handle_request_error(err, CONF_CHAT_MODEL, model)
+            if isinstance(err, openai.NotFoundError):
+                # Azure answers 404 for a missing deployment or an unsupported region
+                raise HomeAssistantError(
+                    f"Azure OpenAI decisions are not available for deployment "
+                    f"`{model}`. They need a gpt-6-luna deployment in a region that "
+                    f"supports the Decisions API: {err}"
+                ) from err
             raise HomeAssistantError(
                 f"Error evaluating with Azure OpenAI: {err}"
             ) from err
+        self._async_request_succeeded(CONF_CHAT_MODEL)
 
         answers: dict[str, ai_task.EvaluationAnswer] = {}
         for answer in response.answers:

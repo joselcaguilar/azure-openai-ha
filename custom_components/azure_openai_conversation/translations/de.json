@@ -341,6 +341,16 @@
       }
     }
   },
+  "issues": {
+    "deployment_not_found": {
+      "description": "Der Dienst **{service}** verwendet die Bereitstellung `{deployment}`, die in deiner Azure-Ressource nicht existiert. Stelle ein Modell in Microsoft Foundry bereit und wähle seine Bereitstellung über **Neu konfigurieren** am Dienst aus, oder lösche den Dienst.",
+      "title": "Azure OpenAI-Bereitstellung nicht gefunden"
+    },
+    "deployment_retired": {
+      "description": "Azure hat das Modell der Bereitstellung `{deployment}` außer Betrieb genommen, die der Dienst **{service}** verwendet. Stelle ein aktuelles Modell in Microsoft Foundry bereit und wähle seine Bereitstellung über **Neu konfigurieren** am Dienst aus, oder lösche den Dienst.",
+      "title": "Azure OpenAI-Modell außer Betrieb genommen"
+    }
+  },
   "selector": {
     "image_quality": {
       "options": {

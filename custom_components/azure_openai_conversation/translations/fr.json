@@ -341,6 +341,16 @@
       }
     }
   },
+  "issues": {
+    "deployment_not_found": {
+      "description": "Le service **{service}** utilise le déploiement `{deployment}`, qui n'existe pas dans votre ressource Azure. Déployez un modèle dans Microsoft Foundry et sélectionnez son déploiement via **Reconfigurer** sur le service, ou supprimez le service.",
+      "title": "Déploiement Azure OpenAI introuvable"
+    },
+    "deployment_retired": {
+      "description": "Azure a retiré le modèle du déploiement `{deployment}`, utilisé par le service **{service}**. Déployez un modèle actuel dans Microsoft Foundry et sélectionnez son déploiement via **Reconfigurer** sur le service, ou supprimez le service.",
+      "title": "Modèle Azure OpenAI retiré"
+    }
+  },
   "selector": {
     "image_quality": {
       "options": {

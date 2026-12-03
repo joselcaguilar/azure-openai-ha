@@ -10,13 +10,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - **Home Assistant 2026.12.0 or later is required.** Text-to-speech uses the common text-to-speech options that Home Assistant 2026.12 adds. On Home Assistant 2026.11, stay on 5.1.x. ([#197])
 
+### Added
+
+- Repairs when Azure can't find a service's deployment (`DeploymentNotFound`) or has retired its model (`410 Gone`). They tell you to deploy a current model and reconfigure the service, or to delete it, and disappear once the service works again. Until now, these requests only failed with `Error talking to Azure OpenAI`, and speech-to-text only logged the error. ([#205])
+
 ### Changed
 
 - New speech-to-text services suggest a `gpt-transcribe` deployment, which Azure recommends for file transcription (was `gpt-4o-mini-transcribe`). Existing services keep their deployment. ([#197])
-- Image deployment suggestions no longer include `gpt-image-1`, which Azure retired on October 23, 2026. ([#197])
+- Image deployment suggestions no longer include `gpt-image-1`, which Azure retired on October 28, 2026. ([#197])
+- Speech-to-text suggestions no longer include `whisper`, and text-to-speech suggestions no longer include `tts`, `tts-hd` or their legacy names `tts-1` and `tts-1-hd`, because Azure retires these models on December 15, 2026. ([#205])
 
 ### Fixed
 
+- If Azure rejected the API key or Microsoft sign-in after setup, for example after you regenerated the key, every request failed with `Error talking to Azure OpenAI` until Home Assistant restarted. Home Assistant now asks you to reauthenticate. ([#205])
 - After every restart, Home Assistant logged blocking calls in the event loop on the first conversation, AI task, speech-to-text or text-to-speech request. The `openai` library imports its Responses and audio modules on first use, so the integration now imports them when it loads. ([#197])
 - Some Azure endpoints, such as `*.services.ai.azure.com` in Sweden Central, rejected the TLS handshake of Home Assistant installations with OpenSSL 3.5 or later, so requests failed with `Connection error.` and setup didn't complete. OpenSSL 3.5 adds a large post-quantum key share to the handshake by default, which those endpoints couldn't handle. The integration now offers only a P-256 key share, which every TLS 1.3 server must support, so it keeps TLS 1.3, and new connections to Azure no longer need an extra handshake round trip. ([#197], fixes [#200])
 
@@ -147,3 +153,4 @@ Thanks to [@rac146](https://github.com/rac146) and [@SchmidSP](https://github.co
 [#193]: https://github.com/joselcaguilar/azure-openai-ha/pull/193
 [#197]: https://github.com/joselcaguilar/azure-openai-ha/pull/197
 [#200]: https://github.com/joselcaguilar/azure-openai-ha/issues/200
+[#205]: https://github.com/joselcaguilar/azure-openai-ha/pull/205

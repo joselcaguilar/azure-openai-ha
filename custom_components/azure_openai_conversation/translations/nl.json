@@ -341,6 +341,16 @@
       }
     }
   },
+  "issues": {
+    "deployment_not_found": {
+      "description": "De service **{service}** gebruikt de implementatie `{deployment}`, die niet bestaat in je Azure-resource. Implementeer een model in Microsoft Foundry en selecteer de implementatie via **Herconfigureer** bij de service, of verwijder de service.",
+      "title": "Azure OpenAI-implementatie niet gevonden"
+    },
+    "deployment_retired": {
+      "description": "Azure heeft het model van de implementatie `{deployment}` buiten gebruik gesteld, die de service **{service}** gebruikt. Implementeer een actueel model in Microsoft Foundry en selecteer de implementatie via **Herconfigureer** bij de service, of verwijder de service.",
+      "title": "Azure OpenAI-model buiten gebruik gesteld"
+    }
+  },
   "selector": {
     "image_quality": {
       "options": {

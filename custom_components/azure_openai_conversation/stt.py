@@ -193,9 +193,11 @@ class AzureOpenAISTTEntity(stt.SpeechToTextEntity, AzureOpenAIBaseLLMEntity):
                 language=metadata.language.split("-")[0],
                 prompt=options.get(CONF_PROMPT, DEFAULT_STT_PROMPT),
             )
-        except OpenAIError:
+        except OpenAIError as err:
+            self._async_handle_request_error(err, CONF_CHAT_MODEL, deployment)
             _LOGGER.exception("Error during STT")
         else:
+            self._async_request_succeeded(CONF_CHAT_MODEL)
             if response.text:
                 return stt.SpeechResult(
                     response.text,

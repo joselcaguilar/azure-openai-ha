@@ -89,9 +89,8 @@ STT_MODELS: list[str] = [
     "gpt-transcribe",
     "gpt-4o-transcribe",
     "gpt-4o-mini-transcribe",
-    "whisper",
 ]
-TTS_MODELS: list[str] = ["gpt-4o-mini-tts", "tts", "tts-hd", "tts-1", "tts-1-hd"]
+TTS_MODELS: list[str] = ["gpt-4o-mini-tts"]
 
 UNSUPPORTED_MODELS: list[str] = [
     "o1-mini",
