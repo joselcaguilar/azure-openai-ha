@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Development
 
+- Updated the `pytest-homeassistant` development requirement to `2026.12.2` (was `2026.12.0`).
 - Updated the Ruff development requirement to `ruff>=0.17.7` (was `ruff>=0.17.6`).
 
 ## [5.2.0] — 2026-12-03
